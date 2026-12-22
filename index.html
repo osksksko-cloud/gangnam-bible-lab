@@ -672,11 +672,26 @@ function memoryFirstLetters(text){
 function renderMemoryCard(el,ss,onEnd){
   const l=ss.memoryLessons[ss.memoryIndex||0];ss.readMemoryIds=ss.readMemoryIds||[];
   if(!ss.readMemoryIds.includes(l.id)){recordMemory(l.id,'read');ss.readMemoryIds.push(l.id);}
-  el.innerHTML=`<div class="card pad" style="max-width:680px;margin:auto"><div class="row"><span class="eyebrow">암송 원문 ${(ss.memoryIndex||0)+1}/${ss.memoryLessons.length} · ${esc(l.unit)}</span><button class="ghost" id="memoryQuit" style="margin-left:auto">그만두기</button></div><div class="big" style="margin-top:14px">${esc(l.title)}</div>${l.verses.map(v=>`<div style="margin-top:16px"><b style="color:var(--acc)">${esc(v.reference)}${v.scope==='source_highlighted_excerpt'?' · 지정된 앞부분':''}</b><p style="font-size:18px;line-height:1.9;word-break:keep-all">${ss.memoryHidden?(ss.memoryHint?esc(memoryFirstLetters(v.text)):'말씀을 가렸어요. 구절과 함께 소리 내어 암송해 보세요.'):esc(v.text)}</p></div>`).join('')}${ss.memoryHidden?'':lessonBodyHTML(l)}<button class="btn sec" id="memoryHide" style="margin-top:12px">${ss.memoryHidden?'원문 다시 보기':'말씀 가리고 암송하기'}</button>${ss.memoryHidden?`<button class="btn sec" id="memoryHint" style="margin-top:10px" aria-pressed="${!!ss.memoryHint}">${ss.memoryHint?'힌트도 가리고 말해 보기':'막히면 첫 글자 힌트'}</button>`:''}<div class="sub" style="margin-top:12px">말씀과 힌트를 가린 뒤 스스로 확인해 주세요. 음성으로 자동 채점하는 기능은 아닙니다.</div><button class="btn" id="memoryRecall" style="margin-top:12px" ${ss.memoryHidden&&!ss.memoryHint?'':'disabled'}>가리고 암송했어요 · 다음 말씀</button><button class="btn sec" id="memoryDifficult" style="margin-top:9px">아직 어려워요 · 복습에 남기기</button></div>`;
+  const hideReference=ss.memoryHidden || ss.referenceHidden;
+  const verses=l.verses.map((verse,index)=>{
+    const label=hideReference
+      ? (l.verses.length>1 ? '암송 말씀 '+(index+1) : '암송 말씀')
+      : esc(verse.reference)+(verse.scope==='source_highlighted_excerpt'?' · 지정된 앞부분':'');
+    const text=ss.memoryHidden
+      ? (ss.memoryHint?esc(memoryFirstLetters(verse.text)):'책 이름과 몇 장 몇 절인지 말하고, 이어서 말씀을 외워 보세요.')
+      : esc(verse.text);
+    return `<div style="margin-top:16px"><b style="color:var(--acc)">${label}</b><p style="font-size:18px;line-height:1.9;word-break:keep-all">${text}</p></div>`;
+  }).join('');
+  el.innerHTML=`<div class="card pad" style="max-width:680px;margin:auto"><div class="row"><span class="eyebrow">암송 원문 ${(ss.memoryIndex||0)+1}/${ss.memoryLessons.length} · ${esc(l.unit)}</span><button class="ghost" id="memoryQuit" style="margin-left:auto">그만두기</button></div><div class="big" style="margin-top:14px">${esc(l.title)}</div>${verses}${hideReference?'':lessonBodyHTML(l)}${ss.memoryHidden?'':`<button class="btn sec" id="referenceToggle" style="margin-top:12px">${ss.referenceHidden?'장·절 확인하기':'장·절만 가리기'}</button>`}<button class="btn sec" id="memoryHide" style="margin-top:12px">${ss.memoryHidden?'말씀과 장·절 다시 보기':'말씀과 장·절 모두 가리기'}</button>${ss.memoryHidden?`<button class="btn sec" id="memoryHint" style="margin-top:10px" aria-pressed="${!!ss.memoryHint}">${ss.memoryHint?'힌트도 가리고 말해 보기':'막히면 첫 글자 힌트'}</button>`:''}<div class="sub" style="margin-top:12px">말씀과 힌트를 가린 뒤 스스로 확인해 주세요. 음성으로 자동 채점하는 기능은 아닙니다.</div><button class="btn" id="memoryRecall" style="margin-top:12px" ${ss.memoryHidden&&!ss.memoryHint?'':'disabled'}>가리고 암송했어요 · 다음 말씀</button><button class="btn sec" id="memoryDifficult" style="margin-top:9px">아직 어려워요 · 복습에 남기기</button></div>`;
   el.querySelector('#memoryQuit').onclick=onEnd;
-  el.querySelector('#memoryHide').onclick=()=>{ss.memoryHidden=!ss.memoryHidden;ss.memoryHint=false;renderMemoryCard(el,ss,onEnd);};
+  const referenceToggle=el.querySelector('#referenceToggle');
+  if(referenceToggle)referenceToggle.onclick=()=>{
+    ss.referenceHidden=!ss.referenceHidden;
+    renderMemoryCard(el,ss,onEnd);
+  };
+  el.querySelector('#memoryHide').onclick=()=>{ss.memoryHidden=!ss.memoryHidden;ss.referenceHidden=false;ss.memoryHint=false;renderMemoryCard(el,ss,onEnd);};
   const hint=el.querySelector('#memoryHint');if(hint)hint.onclick=()=>{ss.memoryHint=!ss.memoryHint;renderMemoryCard(el,ss,onEnd);};
-  const next=ok=>{ss.memoryHint=false;recordMemory(l.id,'recall',ok);const done=S.memoryDayDone[today()]||[];S.memoryDayDone[today()]=[...new Set([...done,...memoryAliases(l.id)])];save();ss.memoryIndex=(ss.memoryIndex||0)+1;if(ss.memoryIndex===ss.memoryLessons.length&&!ss.usageCardsReported){ss.usageCardsReported=true;usageEvent('memory_complete');}ss.memoryHidden=false;window.scrollTo(0,0);renderSession(el,ss,onEnd);};
+  const next=ok=>{ss.referenceHidden=false;ss.memoryHint=false;recordMemory(l.id,'recall',ok);const done=S.memoryDayDone[today()]||[];S.memoryDayDone[today()]=[...new Set([...done,...memoryAliases(l.id)])];save();ss.memoryIndex=(ss.memoryIndex||0)+1;if(ss.memoryIndex===ss.memoryLessons.length&&!ss.usageCardsReported){ss.usageCardsReported=true;usageEvent('memory_complete');}ss.memoryHidden=false;window.scrollTo(0,0);renderSession(el,ss,onEnd);};
   el.querySelector('#memoryRecall').onclick=()=>{if(ss.memoryHidden&&!ss.memoryHint)next(true);};el.querySelector('#memoryDifficult').onclick=()=>next(false);
 }
 function renderSession(el,ss,onEnd){
